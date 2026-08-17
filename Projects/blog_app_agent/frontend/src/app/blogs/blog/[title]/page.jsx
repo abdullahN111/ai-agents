@@ -1,15 +1,12 @@
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import {
-  FiCalendar,
-  FiEye,
-  FiArrowLeft,
-  FiHeart,
-  FiMessageSquare,
-} from "react-icons/fi";
+import { FiCalendar, FiEye, FiArrowLeft, FiHeart } from "react-icons/fi";
 import BlogGrid from "../../../../components/BlogGrid";
 import CommentForm from "../../../../components/CommentForm";
+import CommentList from "../../../../components/CommentList";
+import LikeButton from "../../../../components/LikeButton";
+import ViewTracker from "../../../../components/ViewTracker";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -45,11 +42,12 @@ export default async function BlogPage({ params }) {
   const relatedBlogs = await getRelatedBlogs(blog.category, blog.id);
   const comments = await getComments(blog.id);
 
-  const firstPart = blog.content.substring(0, 1200);
-  const secondPart = blog.content.substring(1200);
+  const firstPart = blog.introContent;
+  const secondPart = blog.content;
 
   return (
     <article className="min-h-screen bg-gray-50 py-8">
+      <ViewTracker blogId={blog.id} />
       <div className="max-w-[1440px] mx-auto px-4 md:px-6 lg:px-8">
         <div className="max-w-4xl mx-auto">
           <Link
@@ -90,23 +88,32 @@ export default async function BlogPage({ params }) {
                   })}
                 </time>
               </div>
-              <div className="flex items-center">
-                <FiEye className="mr-2" />
-                <span>300 views</span>
+              <div className="flex items-center gap-6">
+                <div className="flex items-center">
+                  <FiHeart className="mr-2 text-red-500" />
+                  <span>{blog.likes} Likes</span>
+                </div>
+                <div className="flex items-center">
+                  <FiEye className="mr-2 text-green-500" />
+                  <span>{blog.views} views</span>
+                </div>
               </div>
             </div>
           </header>
 
           <div className="prose max-w-none bg-white rounded-xl p-6 md:p-8 shadow-md">
             <div className="text-gray-700 leading-relaxed whitespace-pre-line">
-              <p>{firstPart}</p>
+              <h2 className="text-3xl font-semibold text-primary mb-2">
+                {blog.introContentHeading}
+              </h2>
+              <p className="text-lg">{firstPart}</p>
 
               {blog.secondary_image && (
                 <div className="my-8 rounded-xl overflow-hidden">
                   <Image
                     src={`${API_URL}/${blog.secondary_image.replace(
                       "\\",
-                      "/"
+                      "/",
                     )}`}
                     alt={`${blog.title} - Additional content`}
                     width={800}
@@ -116,38 +123,21 @@ export default async function BlogPage({ params }) {
                 </div>
               )}
 
-              <p>{secondPart}</p>
+              <h3 className="text-[28px] font-semibold text-primary my-6">
+                {blog.contentHeading}
+              </h3>
+              <p className="text-lg">{secondPart}</p>
+              <LikeButton blogId={blog.id} />
             </div>
           </div>
           <div className="mt-8 bg-white rounded-xl shadow-md p-6 md:p-8">
-            <div className="flex items-center justify-between mb-6">
-              <button className="flex items-center gap-2 text-gray-600 hover:text-red-500 transition-colors">
-                <FiHeart className="w-5 h-5" />
-                <span>Add to Favorites</span>
-              </button>
-            </div>
-
             <div>
               <h3 className="text-xl font-semibold text-primary mb-4">
                 Comments
               </h3>
 
               <CommentForm blogId={blog.id} />
-
-              <div className="space-y-4">
-                {comments.length > 0 ? (
-                  comments.map((c) => (
-                    <div key={c.id} className="p-4 bg-gray-50 rounded-lg">
-                      <p className="text-gray-800 font-medium">{c.user_name}</p>
-                      <p className="text-gray-600 text-sm">{c.text}</p>
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-gray-500 text-sm">
-                    No comments yet. Be the first!
-                  </p>
-                )}
-              </div>
+              <CommentList comments={comments} />
             </div>
           </div>
         </div>

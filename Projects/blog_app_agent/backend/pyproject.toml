@@ -13,7 +13,7 @@ dependencies = [
     "click==8.2.1",
     "colorama==0.4.6",
     "distro==1.9.0",
-    "fastapi==0.116.1",
+    "fastapi[standard]==0.116.1",
     "google-auth>=2.40.3",
     "greenlet==3.2.4",
     "griffe==1.11.0",
@@ -28,12 +28,12 @@ dependencies = [
     "mcp==1.12.4",
     "openai==1.99.1",
     "openai-agents==0.2.5",
+    "psycopg2-binary>=2.9.12",
     "pydantic==2.11.7",
     "pydantic-core==2.33.2",
     "pydantic-settings==2.10.1",
     "python-dotenv==1.1.1",
     "python-multipart==0.0.20",
-    "pywin32==311",
     "referencing==0.36.2",
     "requests==2.32.4",
     "rpds-py==0.27.0",
@@ -48,3 +48,6 @@ dependencies = [
     "urllib3==2.5.0",
     "uvicorn==0.35.0",
 ]
+
+[tool.setuptools]
+packages = ["app", "utils"]

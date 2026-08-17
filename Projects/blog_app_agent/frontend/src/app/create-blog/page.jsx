@@ -3,10 +3,14 @@
 import { useRef, useState } from "react";
 import { FiArrowRight, FiBookOpen, FiCheck, FiLoader } from "react-icons/fi";
 import { categories } from "../../../public/assets/blogRelatedData";
+import { useSession } from "next-auth/react";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export default function CreateBlog() {
-  const formRef = useRef(null)
+  const formRef = useRef(null);
   const [buttonState, setButtonState] = useState("idle");
+  const { data: session } = useSession();
 
   const [formData, setFormData] = useState({
     topic: "",
@@ -33,24 +37,24 @@ export default function CreateBlog() {
   };
 
   const handleSubmit = async (e) => {
+    if (!session) {
+      setButtonState("Please login first.");
+      return;
+    }
     e.preventDefault();
     setButtonState("loading");
     try {
       const formDataToSend = new FormData();
       formDataToSend.append("primary_image", formData.primaryImage);
-      formDataToSend.append("secondary_image", formData.secondaryImage);
-
-      const uploadResponse = await fetch(
-        "http://127.0.0.1:8000/upload-images",
-        {
-          method: "POST",
-          body: formDataToSend,
-        }
-      );
+      if (formData.secondaryImage) {
+        formDataToSend.append("secondary_image", formData.secondaryImage);
+      }
+      const uploadResponse = await fetch(`${API_URL}/upload-images`, {
+        method: "POST",
+        body: formDataToSend,
+      });
 
       const imagePaths = await uploadResponse.json();
-      const API_URL =
-        process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
       const agentResponse = await fetch(`${API_URL}/agent`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -61,9 +65,12 @@ export default function CreateBlog() {
 
       const agentResult = await agentResponse.json();
 
-      const blogResponse = await fetch("http://127.0.0.1:8000/blogs", {
+      const blogResponse = await fetch(`${API_URL}/blogs`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.id_token}`,
+        },
         body: JSON.stringify({
           title: formData.topic,
           perspective: formData.views,
@@ -71,6 +78,9 @@ export default function CreateBlog() {
           popularity: formData.popularity,
           primary_image: imagePaths.primary,
           secondary_image: imagePaths.secondary,
+          introContentHeading: agentResult.output.introContentHeading,
+          introContent: agentResult.output.introContent,
+          contentHeading: agentResult.output.contentHeading,
           content: agentResult.output.content,
         }),
       });
@@ -272,8 +282,8 @@ export default function CreateBlog() {
                   buttonState === "loading"
                     ? "bg-gray-400"
                     : buttonState === "success"
-                    ? "bg-green-500"
-                    : "bg-middle hover:bg-[#f31e65ef] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#f31e65da]"
+                      ? "bg-green-500"
+                      : "bg-middle hover:bg-[#f31e65ef] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#f31e65da]"
                 }`}
               >
                 {getButtonContent()}

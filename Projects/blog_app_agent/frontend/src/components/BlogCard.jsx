@@ -2,24 +2,26 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { FiCalendar, FiEye, FiArrowRight } from "react-icons/fi";
-import { generateSlug } from "../utils/utils";
+import { FiCalendar, FiEye, FiArrowRight, FiHeart } from "react-icons/fi";
 
 export default function BlogCard({ blog }) {
-  const slug = generateSlug(blog.title);
   const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
   return (
     <div className="group flex flex-col bg-white rounded-xl shadow-md overflow-hidden hover:shadow-xl transition-all duration-300 border border-gray-100 hover:-translate-y-1">
       <div className="relative h-56 w-full">
         <Image
-          src={`${API_URL}/${blog.primary_image.replace("\\", "/")}`}
+          src={
+            blog.primary_image
+              ? `${API_URL}/${blog.primary_image.replace(/\\/g, "/")}`
+              : "/null-image.webp"
+          }
           alt={blog.title}
           fill
           className="object-cover group-hover:scale-105 transition-transform duration-300"
         />
         <div className="absolute top-4 left-4">
-          <Link href={`/blogs/${blog.category.toLowerCase()}`}>
+          <Link href={`/blogs/category/${blog.category.toLowerCase()}`}>
             <span className="px-3 py-1 bg-middle text-white text-sm font-semibold rounded-full shadow-md cursor-pointer">
               {blog.category}
             </span>
@@ -27,12 +29,12 @@ export default function BlogCard({ blog }) {
         </div>
       </div>
 
-      <div className="flex flex-col flex-grow p-6">
+      <div className="flex flex-col grow p-6">
         <h3 className="text-lg font-bold text-primary mb-2 line-clamp-2 group-hover:text-middle transition-colors">
           {blog.title}
         </h3>
         <p className="text-gray-600 mb-4 line-clamp-3 leading-relaxed text-sm">
-          {blog.content}
+          {blog.introContent}
         </p>
 
         <div className="flex items-center justify-between text-xs text-gray-500 mb-4 mt-auto">
@@ -46,14 +48,20 @@ export default function BlogCard({ blog }) {
               })}
             </time>
           </div>
-          <div className="flex items-center">
-            <FiEye className="mr-1.5" />
-            <span>300</span>
+          <div className="flex items-center gap-3">
+            <div className="flex items-center">
+              <FiHeart className="mr-1.5 text-red-500" />
+              <span>{blog.likes}</span>
+            </div>
+            <div className="flex items-center">
+              <FiEye className="mr-1.5 text-green-500" />
+              <span>{blog.views}</span>
+            </div>
           </div>
         </div>
 
         <Link
-          href={`/blogs/blog/${slug}`}
+          href={`/blogs/blog/${blog.slug}`}
           className="inline-flex items-center justify-center px-4 py-2.5 bg-gray-100 text-primary text-sm font-semibold rounded-lg hover:bg-middle hover:text-white transition-all duration-300 group/btn"
         >
           Read Article

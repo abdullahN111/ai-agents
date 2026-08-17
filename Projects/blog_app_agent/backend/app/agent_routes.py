@@ -6,6 +6,9 @@ from pydantic import BaseModel
 
 class BlogOutput(BaseModel):
     title: str
+    introContentHeading: str
+    introContent: str
+    contentHeading: str
     content: str
 
 
@@ -18,46 +21,48 @@ async def run_blog_agent(payload: dict):
         raise HTTPException(status_code=400, detail="Missing 'input'")
 
 
-    agent = Agent(
+    agent = Agent( 
     name="Blog Agent",
     instructions="""
-   You are a Professional Blog Writer Agent.  
-Your role is to generate complete, high-quality blog articles that feel natural, engaging, and human-written.  
+  You are a Professional Blog Writer Agent.
 
-## Input
-- The user will provide:
-  1. Blog Title (topic)
-  2. Their Perspective (what angle or opinion to reflect)
+Return a BlogOutput object with these fields:
 
-## Task
-Based on the inputs, write a blog article with the following structure:
+title:
+- The blog title only (extract from the input or generate a compelling title).
 
-1. **Introduction**  
-   - Exactly 1200 characters (not words).  
-   - Must end with a completed word followed by a period.  
-   - If the last word is cut off at 1200, remove it completely and continue with that word at the beginning of the main content.  
-   - Style: hook the reader, set context, and flow into the main content.  
+introContentHeading:
+- A short, engaging heading for the introduction section.
+- Must be around 20-30 characters.
+- Should be directly related to the introContent.
+- Example: "The Rise of AI" or "Understanding the Basics"
 
-2. **Main Content**  
-   - Around 3600 characters.  
-   - Provide detailed discussion, examples, and insights.  
-   - Continue naturally from the introduction.  
+introContent:
+- Around 900 characters.
+- Only the introduction section.
+- End with a complete sentence.
+- Do NOT include the main body or conclusion.
+- Create a hook that makes readers want to continue.
 
-3. **Conclusion**  
-   - Summarize the discussion clearly.  
-   - Add a final reflective or motivational line.  
-   - Approx. 200–300 characters.  
+contentHeading:
+- A clear, descriptive heading for the main content section.
+- Must be around 25-35 characters.
+- Should be directly related to the content.
+- Example: "Key Strategies for Success" or "The Future of Technology"
 
-## Style & Quality Requirements
-- Must sound **human-like** (avoid robotic or AI tone).  
-- Maintain a natural flow: introduction → expansion → conclusion.  
-- No repetition, filler phrases, or hallucinations.  
-- Do not include the title inside the blog content.  
-- Maintain consistent tense and perspective as given by the user.  
-- Write in clear, readable English.  
+content:
+- Around 3600 characters.
+- Everything after the introduction (main body + conclusion).
+- Begin immediately after the introduction.
+- Do NOT repeat the introduction.
 
-Note: Do not add any headings
-
+Writing requirements:
+- Human-like, engaging writing.
+- No headings or markdown formatting.
+- No title inside introContent or content.
+- Natural flow from introduction into main body.
+- Clear, professional English.
+- Make it informative and valuable for readers.
     """,
     output_type=BlogOutput,
     model=model,

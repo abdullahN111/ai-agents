@@ -1,0 +1,11 @@
+streamlit
+langchain
+langchain-community
+langchain-core
+langchain-groq
+langchain-huggingface
+faiss-cpu
+youtube-transcript-api
+python-dotenv
+tiktoken
+sentence-transformers==5.6.0
