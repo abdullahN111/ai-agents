@@ -1,14 +1,23 @@
 import os
-import shutil
 from typing import List
-import uuid
 from fastapi import APIRouter, File, HTTPException, Depends, UploadFile
 from sqlalchemy.orm import Session
 from utils import models
 from utils.database import engine
 from typing import Annotated
 from utils.auth import get_current_user  
-from utils.utils import generate_slug  
+from utils.utils import generate_slug, extract_cloudinary_public_id
+import cloudinary
+import cloudinary.uploader
+from sqlalchemy import or_
+
+cloudinary.config(
+    cloud_name=os.getenv("CLOUDINARY_CLOUD_NAME"),
+    api_key=os.getenv("CLOUDINARY_API_KEY"),
+    api_secret=os.getenv("CLOUDINARY_API_SECRET"),
+    secure=True,
+)
+
 
 db_dependency = Annotated[Session, Depends(models.get_db)]
 models.Base.metadata.create_all(bind=engine)
@@ -37,6 +46,7 @@ async def create_blog(blog: models.BlogCreate,
         popularity=blog.popularity,
         primary_image=blog.primary_image,
         secondary_image=blog.secondary_image,
+        published=True if blog.published is None else blog.published,
     )
 
     db.add(new_blog)
@@ -45,41 +55,52 @@ async def create_blog(blog: models.BlogCreate,
     return new_blog
 
 
+
+
 @router.post("/upload-images")
 async def upload_images(
     primary_image: UploadFile = File(...),
     secondary_image: UploadFile = File(None)
 ):
-    os.makedirs("static", exist_ok=True)
-   
-    primary_filename = f"{uuid.uuid4().hex}_{primary_image.filename}"
-    primary_path = os.path.join("static", primary_filename)
+    try:
+        primary_result = cloudinary.uploader.upload(
+            primary_image.file,
+            folder="blog_images",
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Primary image upload failed: {e}")
+    secondary_url = None
     
-    with open(primary_path, "wb") as buffer:
-        shutil.copyfileobj(primary_image.file, buffer)
-    
-
-    secondary_path = None
     if secondary_image:
-        secondary_filename = f"{uuid.uuid4().hex}_{secondary_image.filename}"
-        secondary_path = os.path.join("static", secondary_filename)
-        
-        with open(secondary_path, "wb") as buffer:
-            shutil.copyfileobj(secondary_image.file, buffer)
-    
+        try:
+            secondary_result = cloudinary.uploader.upload(
+                secondary_image.file,
+                folder="blog_images",
+            )
+            secondary_url = secondary_result["secure_url"]
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Secondary image upload failed: {e}")
     return {
-        "primary": primary_path,
-        "secondary": secondary_path
+        "primary": primary_result["secure_url"],
+        "secondary": secondary_url,
     }
     
+
 @router.get("/blogs", response_model=List[models.BlogModel])
-async def get_all_blogs(db: db_dependency):
-    return (
-        db.query(models.Blog)
-        .filter(models.Blog.published.is_(True))
-        .all()
-    )
-    
+async def get_all_blogs(db: db_dependency, search: str = None):
+    query = db.query(models.Blog).filter(models.Blog.published.is_(True))
+
+    if search:
+        like_pattern = f"%{search}%"
+        query = query.filter(
+            or_(
+                models.Blog.title.ilike(like_pattern),
+                models.Blog.content.ilike(like_pattern),
+                models.Blog.introContent.ilike(like_pattern),
+            )
+        )
+
+    return query.all()
     
 @router.get("/blogs/id/{blog_id}", response_model=models.BlogModel)
 async def get_blog_by_id(
@@ -318,16 +339,58 @@ async def get_like_count(blog_id: int, db: db_dependency):
 
 
 @router.post("/blogs/{blog_id}/view")
-async def increment_view(blog_id: int, db: db_dependency):
-    blog = db.query(models.Blog).filter(models.Blog.id == blog_id).first()
+async def record_blog_view(
+    blog_id: int,
+    db: db_dependency,
+    user: models.User = Depends(get_current_user)
+):
+    blog = (
+        db.query(models.Blog)
+        .filter(
+            models.Blog.id == blog_id,
+            models.Blog.published.is_(True)
+        )
+        .first()
+    )
 
     if not blog:
-        raise HTTPException(status_code=404, detail="Blog not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Blog not found"
+        )
+
+    existing_view = (
+        db.query(models.BlogView)
+        .filter(
+            models.BlogView.user_id == user.id,
+            models.BlogView.blog_id == blog_id
+        )
+        .first()
+    )
+
+    if existing_view:
+        return {
+            "viewed": True,
+            "new_view": False,
+            "views": blog.views
+        }
+
+    new_view = models.BlogView(
+        user_id=user.id,
+        blog_id=blog_id
+    )
+
+    db.add(new_view)
 
     blog.views += 1
+
     db.commit()
 
-    return {"views": blog.views}
+    return {
+        "viewed": True,
+        "new_view": True,
+        "views": blog.views
+    }
 
 
 @router.get("/my-blogs", response_model=List[models.BlogModel])
@@ -434,14 +497,28 @@ async def delete_blog(
         models.Comment.blog_id == blog_id
     ).delete(synchronize_session=False)
 
+    db.query(models.BlogView).filter(
+    models.BlogView.blog_id == blog_id
+    ).delete(synchronize_session=False)
 
+    # Clean up images — Cloudinary URLs and legacy local files both handled
     for image_path in [blog.primary_image, blog.secondary_image]:
-        if image_path:
-            image_file = image_path.replace("\\", "/")
+        if not image_path:
+            continue
 
-            if image_file.startswith("static/"):
-                if os.path.exists(image_file):
-                    os.remove(image_file)
+        if image_path.startswith("http"):
+            # Cloudinary-hosted image
+            public_id = extract_cloudinary_public_id(image_path)
+            if public_id:
+                try:
+                    cloudinary.uploader.destroy(public_id)
+                except Exception as e:
+                    print(f"Failed to delete Cloudinary image {public_id}: {e}")
+        else:
+            # Legacy local file (old blogs, pre-Cloudinary)
+            image_file = image_path.replace("\\", "/")
+            if image_file.startswith("static/") and os.path.exists(image_file):
+                os.remove(image_file)
 
     db.delete(blog)
     db.commit()
@@ -449,7 +526,6 @@ async def delete_blog(
     return {
         "message": "Blog deleted successfully"
     }
-    
 
 @router.put("/blogs/{blog_id}", response_model=models.BlogModel)
 async def update_blog(
@@ -506,6 +582,8 @@ async def update_blog(
 
     blog.primary_image = blog_data.primary_image
     blog.secondary_image = blog_data.secondary_image
+    if blog_data.published is not None:
+        blog.published = blog_data.published
 
     db.commit()
     db.refresh(blog)

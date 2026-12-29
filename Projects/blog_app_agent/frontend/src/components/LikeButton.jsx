@@ -5,6 +5,7 @@ import { useState, useEffect } from "react";
 import { FiHeart } from "react-icons/fi";
 import { FaHeart } from "react-icons/fa";
 import { authFetch } from "../utils/authFetch";
+import { toast } from "sonner";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -12,7 +13,6 @@ export default function LikeButton({ blogId }) {
   const { data: session } = useSession();
 
   const [liked, setLiked] = useState(false);
-  const [error, setError] = useState("");
 
   useEffect(() => {
     if (!session) return;
@@ -36,7 +36,7 @@ export default function LikeButton({ blogId }) {
 
   async function handleLike() {
     if (!session) {
-      setError("Please login first.");
+      toast.error("Please login first.");
       return;
     }
 
@@ -54,7 +54,7 @@ export default function LikeButton({ blogId }) {
         setLiked(!liked);
       }
     } catch (err) {
-      setError(err.message || "Failed to like blog");
+      toast.error(err.message || "Failed to like blog");
       console.error("Like submission error:", err);
     }
   }
@@ -62,16 +62,14 @@ export default function LikeButton({ blogId }) {
   return (
     <button
       onClick={handleLike}
-      className="mt-6 flex items-center gap-2 text-gray-600 transition cursor-pointer"
+      className={`inline-flex items-center gap-2.5 px-4 py-2 border text-xs font-mono-meta uppercase tracking-wider transition-colors cursor-pointer ${
+        liked
+          ? "border-[#C83E2B] bg-[#C83E2B] text-[#FAF8F5]"
+          : "border-[#111110] bg-[#FAF8F5] text-[#111110] hover:bg-[#111110] hover:text-[#FAF8F5]"
+      }`}
     >
-      {liked ? (
-        <FaHeart className="text-red-500 size-8" />
-      ) : (
-        <FiHeart className="size-8" />
-      )}
-
-      <span className="text-xl">{liked ? "Liked" : "Like"}</span>
-      {error && <div className="mt-2 text-red-600 text-sm">{error}</div>}
+      {liked ? <FaHeart size={14} /> : <FiHeart size={14} />}
+      <span>{liked ? "Endorsed" : "Endorse Essay"}</span>
     </button>
   );
 }

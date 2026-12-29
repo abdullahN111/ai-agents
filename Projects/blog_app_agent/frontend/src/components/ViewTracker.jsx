@@ -1,35 +1,40 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { useSession } from "next-auth/react";
 
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 export default function ViewTracker({ blogId }) {
-  useEffect(() => {
-    const key = `viewed-${blogId}`;
+  const { data: session, status } = useSession();
+  const tracked = useRef(false);
 
-    if (sessionStorage.getItem(key)) return;
+  useEffect(() => {
+    if (status !== "authenticated") return;
+    if (!session?.id_token) return;
+    if (tracked.current) return;
+
+    tracked.current = true;
 
     const trackView = async () => {
       try {
         const res = await fetch(`${API_URL}/blogs/${blogId}/view`, {
           method: "POST",
+          headers: {
+            Authorization: `Bearer ${session.id_token}`,
+          },
         });
 
         if (!res.ok) {
-          console.error("Failed to record view");
-          return;
+          console.error("Failed to record view:", res.status);
         }
-
-        sessionStorage.setItem(key, "true");
-      } catch (err) {
-        console.error("View tracking failed:", err);
+      } catch (error) {
+        console.error("View tracking failed:", error);
       }
     };
 
     trackView();
-  }, [blogId]);
+  }, [blogId, session, status]);
 
   return null;
 }
